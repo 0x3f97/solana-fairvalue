@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Fair Value</title>
+<meta name="description" content="Read-only fair-value check of Jupiter Prediction BTC/ETH price-target markets against Deribit option-implied probability, with Phoenix and Solana DEX hedge costs.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Solana Fair Value</h1>
+    <p class="lede">Jupiter Prediction BTC/ETH price-target markets, priced against the Deribit options market, with the cost of hedging on Phoenix perps or Solana DEX spot.</p>
+    <p class="banner" role="note"><strong>Read-only.</strong> Model estimate (risk-neutral, interpolated between Deribit expiries). Not advice. No wallet, no keys, no orders.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="summary" aria-live="polite">
+    <div id="status" class="status">Loading snapshot…</div>
+    <div id="stats" class="stats"></div>
+    <div id="sources" class="sources"></div>
+  </section>
+
+  <section class="controls" aria-label="Filters">
+    <div class="seg" role="group" aria-label="Asset">
+      <button data-asset="" class="on">All</button><button data-asset="BTC">BTC</button><button data-asset="ETH">ETH</button>
+    </div>
+    <div class="seg" role="group" aria-label="Rows">
+      <button data-show="all" class="on">All rows</button><button data-show="edge">Edges only</button>
+    </div>
+    <span class="hint">Click a row for the hedge panel.</span>
+  </section>
+
+  <div class="tablewrap">
+    <table id="t">
+      <thead>
+        <tr>
+          <th>Market</th>
+          <th class="num">Model p<br><span>band</span></th>
+          <th class="num">Jupiter YES<br><span>bid / ask</span></th>
+          <th>Buy</th>
+          <th class="num">Top of book<br><span>ask × size</span></th>
+          <th class="num">Fee<br><span>per contract</span></th>
+          <th class="num">Gap at top<br><span>vs point · vs band</span></th>
+          <th class="num">At size<br><span>contracts · edge</span></th>
+          <th class="num">After hedge<br><span>route · net</span></th>
+          <th>Call</th>
+          <th class="num">Read age<br><span>Jup · Der · Phx</span></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <section class="notes">
+    <h2>How to read this</h2>
+    <ul>
+      <li><b>Model p</b> is the probability of YES implied by Deribit options: each expiry's smile is read at the same standardised moneyness and total variance is interpolated between the two expiries around the market's close. The <b>band</b> is p from each of those expiries alone. Rows marked <span class="tag sh">short horizon</span> close before the nearest usable option expiry, so their band also scales variance by ×⅔ and ×1.5.</li>
+      <li><b>Fee</b> is Jupiter's 0.07 × p × (1−p) per contract, rounded up to the cent per order, shown on its own line. Gaps are never measured at mid: <b>top of book</b> uses the best ask for the size resting there; <b>at size</b> walks down the book while the price stays outside the band after fees.</li>
+      <li><span class="tag edge">edge</span> means the after-fee gap versus the model band is larger than the noise floor: this refresh's median |model − market mid| over near-money markets (shown in the summary line). <span class="tag in">gap</span> means it is inside the band or within the noise floor: the gap is shown with no edge call. <span class="tag tail">fatter tails</span> means the market prices a low-probability outcome above the options and the gap does not survive the hedge. Short-dated option smiles may understate jump risk and prediction markets carry a longshot premium, so this gap is a known pattern, not free money.</li>
+      <li><b>Hedge.</b> Digital delta by finite difference. Perp route: one Phoenix market order now and one at expiry, 2 × (slippage vs mid + 3.5 bps taker) + funding to expiry. Spot route: a read-only <b>Jupiter swap quote</b> (cbBTC for BTC, WETH for ETH, against USDC) for the hedge size, cost 2 × the quoted price impact, shown with its read time (quote impact may exclude route fees); without a quote the row shows the basis only. A sell hedge on spot assumes you already hold the token. Pool price and the Phoenix-vs-spot basis come from CoinGecko. The cheaper route is shown per row.</li>
+      <li><b>Timing.</b> Jupiter books are read one by one within the keyless rate limit (near-money, soon-to-close first, and re-read at the end). Each row is priced against the Binance spot at the second its Jupiter book was read, and shows its Jupiter read age.</li>
+      <li><b>Touch markets are excluded in v1.</b> "What price will BTC/ETH hit" markets need the high/low since their window opened, which v1 does not track.</li>
+      <li>Any row whose Jupiter, Deribit or Phoenix read is older than 20 minutes is greyed out and its edge withheld.</li>
+    </ul>
+    <h2>Data sources</h2>
+    <p id="datasrc">Jupiter Prediction API · Deribit public API · Binance public ticker · Phoenix perps API · CoinGecko API (GeckoTerminal when no key is set).</p>
+    <p class="small">JSON for bots: <a href="/v1/solana/fair-value">/v1/solana/fair-value</a>?asset=BTC|ETH&amp;min_edge=0.01 (503 when the snapshot is older than 20 minutes). Open source. Not affiliated with Jupiter, Deribit, Phoenix, CoinGecko or Binance.</p>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

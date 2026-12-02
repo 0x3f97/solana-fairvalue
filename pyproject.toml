@@ -1,0 +1,17 @@
+[project]
+name = "solana-fairvalue"
+version = "0.1.0"
+description = "Read-only fair-value checker: Jupiter Prediction BTC/ETH price-target markets vs Deribit option-implied probability, with a Phoenix perps hedge panel."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = []  # standard library only
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["sfv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

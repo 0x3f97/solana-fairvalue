@@ -1,0 +1,10 @@
+{
+ "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+ "outputMint": "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij",
+ "inAmount": "111571247780",
+ "outAmount": "185140000",
+ "priceImpactPct": "0.0004909010436693428056685132",
+ "routePlan": [],
+ "_note": "SYNTHETIC test fixture: the captured cbBTC->USDC quote mirrored (no real USDC->cbBTC quote was captured)",
+ "_synthetic": true
+}

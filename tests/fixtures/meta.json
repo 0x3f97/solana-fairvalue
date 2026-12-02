@@ -1,0 +1,357 @@
+{
+ "now": 1796197836,
+ "note": "captured 2026-12-02 by `python -m sfv.writer --once --save-raw`; trimmed (Deribit to 2-18 DEC expiries and 3 fields, Jupiter to Dec 2-5 above/price events + one touch event, 12 books)",
+ "expected": {
+  "POLY-7350110": {
+   "p_model": 0.0195,
+   "p_band": [
+    0.0073,
+    0.0384
+   ],
+   "short_horizon": true,
+   "best": {
+    "side": "NO",
+    "called": true,
+    "edge_top": 0.031864,
+    "edge_top_band": 0.012962,
+    "edge_depth": 0.008173,
+    "contracts": 2614.66,
+    "usd": 2484.23
+   },
+   "net_edge": 0.005106
+  },
+  "POLY-7397526": {
+   "p_model": 0.1091,
+   "p_band": [
+    0.1075,
+    0.1105
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "NO",
+    "called": true,
+    "edge_top": 0.030874,
+    "edge_top_band": 0.029521,
+    "edge_depth": 0.011657,
+    "contracts": 5008.0,
+    "usd": 4356.67
+   },
+   "net_edge": 0.010549
+  },
+  "POLY-7425130": {
+   "p_model": 0.1232,
+   "p_band": [
+    0.1218,
+    0.1285
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "NO",
+    "called": true,
+    "edge_top": 0.02729,
+    "edge_top_band": 0.021977,
+    "edge_depth": 0.003183,
+    "contracts": 5009.0,
+    "usd": 4306.96
+   },
+   "net_edge": 0.003385
+  },
+  "POLY-7397549": {
+   "p_model": 0.0965,
+   "p_band": [
+    0.0877,
+    0.1035
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "NO",
+    "called": true,
+    "edge_top": 0.025454,
+    "edge_top_band": 0.018456,
+    "edge_depth": 0.00913,
+    "contracts": 2820.0,
+    "usd": 2481.4
+   },
+   "net_edge": 0.007499
+  },
+  "POLY-7350113": {
+   "p_model": 0.1366,
+   "p_band": [
+    0.1038,
+    0.1633
+   ],
+   "short_horizon": true,
+   "best": {
+    "side": "NO",
+    "called": false,
+    "edge_top": 0.023379,
+    "edge_top_band": -0.003303,
+    "edge_depth": null,
+    "contracts": 0.0,
+    "usd": 0.0
+   },
+   "net_edge": -0.015154
+  },
+  "POLY-7350061": {
+   "p_model": 0.0176,
+   "p_band": [
+    0.0071,
+    0.0312
+   ],
+   "short_horizon": true,
+   "best": {
+    "side": "NO",
+    "called": true,
+    "edge_top": 0.022431,
+    "edge_top_band": 0.008788,
+    "edge_depth": 0.005828,
+    "contracts": 1550.0,
+    "usd": 1488.45
+   },
+   "net_edge": 0.002854
+  },
+  "POLY-7350057": {
+   "p_model": 0.1393,
+   "p_band": [
+    0.1044,
+    0.1705
+   ],
+   "short_horizon": true,
+   "best": {
+    "side": "NO",
+    "called": false,
+    "edge_top": 0.020728,
+    "edge_top_band": -0.010528,
+    "edge_depth": null,
+    "contracts": 0.0,
+    "usd": 0.0
+   },
+   "net_edge": -0.022382
+  },
+  "POLY-7397531": {
+   "p_model": 0.3534,
+   "p_band": [
+    0.3516,
+    0.3553
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "YES",
+    "called": true,
+    "edge_top": 0.018131,
+    "edge_top_band": 0.016282,
+    "edge_depth": 0.006183,
+    "contracts": 5007.0,
+    "usd": 1651.99
+   },
+   "net_edge": 0.005259
+  },
+  "POLY-7372257": {
+   "p_model": 0.1047,
+   "p_band": [
+    0.1001,
+    0.1104
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "NO",
+    "called": true,
+    "edge_top": 0.017279,
+    "edge_top_band": 0.011582,
+    "edge_depth": 0.002709,
+    "contracts": 1820.1,
+    "usd": 1600.69
+   },
+   "net_edge": -0.007452
+  },
+  "POLY-7350109": {
+   "p_model": 0.8374,
+   "p_band": [
+    0.7886,
+    0.8855
+   ],
+   "short_horizon": true,
+   "best": {
+    "side": "YES",
+    "called": false,
+    "edge_top": 0.016582,
+    "edge_top_band": -0.032208,
+    "edge_depth": null,
+    "contracts": 0.0,
+    "usd": 0.0
+   },
+   "net_edge": -0.047479
+  },
+  "POLY-7425127": {
+   "p_model": 0.9656,
+   "p_band": [
+    0.9629,
+    0.966
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "NO",
+    "called": false,
+    "edge_top": -0.005111,
+    "edge_top_band": -0.005536,
+    "edge_depth": null,
+    "contracts": 0.0,
+    "usd": 0.0
+   },
+   "net_edge": -0.005503
+  },
+  "POLY-7425152": {
+   "p_model": 0.1406,
+   "p_band": [
+    0.1388,
+    0.1473
+   ],
+   "short_horizon": false,
+   "best": {
+    "side": "NO",
+    "called": false,
+    "edge_top": -0.009043,
+    "edge_top_band": -0.015774,
+    "edge_depth": null,
+    "contracts": 0.0,
+    "usd": 0.0
+   },
+   "net_edge": -0.016923
+  }
+ },
+ "m1_expected_strike_mapped": {
+  "POLY-7350110": {
+   "p_model": 0.0147,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.036682,
+    "edge_depth": 0.019543,
+    "contracts": 14352.44,
+    "usd": 13825.93
+   },
+   "net_edge": 0.015952
+  },
+  "POLY-7397526": {
+   "p_model": 0.1069,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.033068,
+    "edge_depth": 0.015204,
+    "contracts": 5008.0,
+    "usd": 4356.67
+   },
+   "net_edge": 0.014125
+  },
+  "POLY-7425130": {
+   "p_model": 0.1221,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.028377,
+    "edge_depth": 0.009583,
+    "contracts": 5009.0,
+    "usd": 4306.96
+   },
+   "net_edge": 0.009791
+  },
+  "POLY-7350061": {
+   "p_model": 0.0145,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.025465,
+    "edge_depth": 0.009656,
+    "contracts": 7824.35,
+    "usd": 7621.25
+   },
+   "net_edge": 0.006286
+  },
+  "POLY-7397549": {
+   "p_model": 0.0997,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.022279,
+    "edge_depth": 0.012841,
+    "contracts": 2853.0,
+    "usd": 2510.77
+   },
+   "net_edge": 0.010729
+  },
+  "POLY-7397531": {
+   "p_model": 0.3551,
+   "best": {
+    "side": "YES",
+    "edge_top": 0.019811,
+    "edge_depth": 0.009711,
+    "contracts": 5007.0,
+    "usd": 1651.99
+   },
+   "net_edge": 0.008733
+  },
+  "POLY-7350109": {
+   "p_model": 0.8386,
+   "best": {
+    "side": "YES",
+    "edge_top": 0.017817,
+    "edge_depth": 0.017116,
+    "contracts": 3089.44,
+    "usd": 2504.71
+   },
+   "net_edge": 0.002334
+  },
+  "POLY-7425127": {
+   "p_model": 0.9451,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.015384,
+    "edge_depth": 0.010185,
+    "contracts": 9367.0,
+    "usd": 392.34
+   },
+   "net_edge": 0.01017
+  },
+  "POLY-7372257": {
+   "p_model": 0.1072,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.014772,
+    "edge_depth": 0.005899,
+    "contracts": 1820.1,
+    "usd": 1600.69
+   },
+   "net_edge": -0.00417
+  },
+  "POLY-7350113": {
+   "p_model": 0.1455,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.014523,
+    "edge_depth": 0.007273,
+    "contracts": 40.0,
+    "usd": 33.5
+   },
+   "net_edge": -0.004294
+  },
+  "POLY-7425152": {
+   "p_model": 0.1173,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.014279,
+    "edge_depth": 0.014245,
+    "contracts": 2825.48,
+    "usd": 2430.01
+   },
+   "net_edge": 0.013096
+  },
+  "POLY-7350057": {
+   "p_model": 0.146,
+   "best": {
+    "side": "NO",
+    "edge_top": 0.014016,
+    "edge_depth": 0.004738,
+    "contracts": 5115.29,
+    "usd": 4296.14
+   },
+   "net_edge": -0.017115
+  }
+ },
+ "note_expected": "expected = standardised-moneyness model (2026-12-02 fix); m1_expected_strike_mapped = milestone-1 values before the fix"
+}
