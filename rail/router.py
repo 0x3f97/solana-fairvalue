@@ -13,14 +13,23 @@ from . import venues as V
 PROTOCOL_FEE_BPS = 1.0       # Perps Rail protocol fee on routed notional
 MAX_BUILDER_BPS = 10.0       # same ceiling Hyperliquid uses for perps builder codes
 MAX_NOTIONAL = 1_000_000     # largest size the demo quotes
-STALE_AFTER_S = 600          # a venue read older than 10 minutes is not routed to
+STALE_AFTER_S = 180          # a venue price older than 3 minutes is not routed to (writer refreshes every 20 s)
+QUOTES_STALE_AFTER_S = 900   # Jupiter per-size fee quotes (refreshed every 2 min) older than 15 minutes are not used
 SPLIT_STEPS = 10             # two-venue split searched in 10% steps
 ROUTABLE = ("phoenix", "jupiter")
+BUILDER_FEE_STATUS = ("simulated: all_in_* includes the builder fee (paid to whoever sends the order; builder_bps=0 "
+                      "removes it) and the 1 bp protocol fee as they would be charged on a live fill. Nothing is charged "
+                      "today: no order is executed, and Rail's Phoenix builder code and Jupiter fee splitter are not "
+                      "live on mainnet yet")
 VENUE_LABEL = {"phoenix": "Phoenix", "jupiter": "Jupiter Perps", "hyperliquid": "Hyperliquid"}
 
 
 def _fresh(v: dict | None, now: float) -> bool:
-    return bool(v) and now - float(v.get("read_at") or 0) <= STALE_AFTER_S
+    if not v or now - float(v.get("read_at") or 0) > STALE_AFTER_S:
+        return False
+    if v.get("venue") == "jupiter" and v.get("quotes_read_at") is not None:
+        return now - float(v["quotes_read_at"]) <= QUOTES_STALE_AFTER_S
+    return True
 
 
 def jupiter_cost(m: dict, side: str, notional: float) -> dict:
@@ -57,7 +66,7 @@ def venue_cost(m: dict, venue: str, side: str, notional: float, now: float) -> d
         return {"ok": False, "reason": "no fresh data"}
     if venue == "jupiter":
         return jupiter_cost(m, side, notional)
-    taker = V.PHOENIX_TAKER if venue == "phoenix" else V.HYPERLIQUID_TAKER
+    taker = v.get("taker_fee") or (V.PHOENIX_TAKER if venue == "phoenix" else V.HYPERLIQUID_TAKER)
     return V.book_cost(v, side, notional, m["ref"], taker)
 
 
@@ -96,11 +105,15 @@ def route(snap: dict, symbol: str, side: str, notional: float, builder_bps: floa
             total_bps = (ca["cost_bps"] * a + cb["cost_bps"] * b) / notional
             if best is None or total_bps < best[0] - 1e-9:
                 best = (total_bps, a, b)
+        split_note = "no Phoenix + Jupiter split was cheaper than the best single venue by 0.05 bps or more"
+        if best is None:
+            split_note = "split not possible: one venue cannot take part of this order right now"
         if best and 0 < best[1] < notional and best[0] < best_single["cost_bps"] - 0.05:
             split = {"cost_bps": round(best[0], 3), "cost_usd": _usd(best[0], notional),
                      "legs": [{"venue": "phoenix", "label": "Phoenix", "usd": round(best[1], 2)},
                               {"venue": "jupiter", "label": "Jupiter Perps", "usd": round(best[2], 2)}],
                      "saves_bps_vs_single": round(best_single["cost_bps"] - best[0], 3)}
+            split_note = None
 
     if not best_single:
         return {"ok": False, "error": "no routable Solana venue for this size right now", "venues": rows,
@@ -115,15 +128,19 @@ def route(snap: dict, symbol: str, side: str, notional: float, builder_bps: floa
         "venues": rows,
         "plan": ({"type": "split", **split} if split else
                  {"type": "single", "venue": best_single["venue"], "label": best_single["label"],
-                  "cost_bps": best_single["cost_bps"], "cost_usd": best_single["cost_usd"]}),
+                  "cost_bps": best_single["cost_bps"], "cost_usd": best_single["cost_usd"],
+                  "why_not_split": split_note}),
         "saves_vs_worst_venue_usd": _usd(worst["cost_bps"] - exec_bps, notional),
         "fees": {"builder_bps": builder_bps, "builder_usd": _usd(builder_bps, notional),
-                 "protocol_bps": PROTOCOL_FEE_BPS, "protocol_usd": _usd(PROTOCOL_FEE_BPS, notional)},
+                 "protocol_bps": PROTOCOL_FEE_BPS, "protocol_usd": _usd(PROTOCOL_FEE_BPS, notional),
+                 "venue_fees_included_in_plan": True,
+                 "status": BUILDER_FEE_STATUS},
         "all_in_bps": round(all_in_bps, 3), "all_in_usd": _usd(all_in_bps, notional),
     }
     if hl.get("ok"):
         hl_wallet_bps = hl["cost_bps"] + V.HL_WALLET_BUILDER_FEE * 1e4
         out["vs_hyperliquid_wallet"] = {"bps": round(hl_wallet_bps, 3), "usd": _usd(hl_wallet_bps, notional),
+                                        "venue_cost_bps": hl["cost_bps"],
                                         "wallet_fee_bps": V.HL_WALLET_BUILDER_FEE * 1e4,
                                         "delta_usd": _usd(hl_wallet_bps - all_in_bps, notional)}
     return out
@@ -160,7 +177,7 @@ def gate(snap: dict, intent: dict, policy: dict, now: float | None = None) -> di
         return {"decision": "deny", "intent": intent, "policy": policy, "route": r,
                 "reasons": [f"all-in cost {r['all_in_bps']:.2f} bps above cap {policy['max_cost_bps']} bps"]}
     return {"decision": "allow", "reasons": [], "intent": intent, "policy": policy, "route": r,
-            "ticket": {"mode": "simulated", "note": "Demo: no transaction is built, signed or sent.",
+            "ticket": {"mode": "simulated", "note": "Simulated: no transaction is built, signed or sent.",
                        "legs": (r["plan"]["legs"] if r["plan"]["type"] == "split" else
                                 [{"venue": r["plan"]["venue"], "label": r["plan"]["label"], "usd": intent["notional"]}]),
                        "builder_fee_usd": r["fees"]["builder_usd"], "protocol_fee_usd": r["fees"]["protocol_usd"]}}

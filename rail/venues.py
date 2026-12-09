@@ -8,7 +8,7 @@ Reference (not routable, shown for comparison):
   hyperliquid  where most wallet perps flow goes today via builder codes. Cost = walk l2Book + taker fee.
 
 Every cost is measured against one reference price per market (median of the three venues' mids), so a venue that fills
-"at oracle" but whose oracle sits above the others is not flattered.
+"at oracle" but whose oracle sits above the others is not flattered. Jupiter's "mid" is the entry price of a live quote.
 """
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ PHOENIX = "https://perp-api.phoenix.trade"
 HYPERLIQUID = "https://api.hyperliquid.xyz/info"
 JUPITER = "https://perps-api.jup.ag/v1"
 
-# Taker fees (fraction of notional). Phoenix: docs fee schedule. Hyperliquid: base tier taker.
+# Taker fees (fraction of notional). Phoenix: read live from /v1/view/markets (takerFeeMicro, 350 on 2026-12-09); this is
+# the fallback. Hyperliquid: base tier taker (0.045%).
 PHOENIX_TAKER = 0.00035
 HYPERLIQUID_TAKER = 0.00045
 # What a typical wallet adds on Hyperliquid today (Phantom 5 bps; MetaMask / Trust Wallet 10 bps).
@@ -184,19 +185,37 @@ def parse_jupiter_quote(q: dict, side: str, notional: float, ref: float, price: 
 
 # ---------------------------------------------------------------- collection
 
-def read_market(http: Http, symbol: str, clock=time.time) -> dict:
+def phoenix_taker_fees(http: Http) -> dict:
+    """Taker fee per market from Phoenix's own market list (takerFeeMicro is a fraction in millionths: 350 = 3.5 bps)."""
+    out = {}
+    for m in (http.get(f"{PHOENIX}/v1/view/markets") or {}).get("markets") or []:
+        micro = (m.get("fees") or {}).get("takerFeeMicro")
+        if m.get("symbol") in MARKETS and micro is not None:
+            out[m["symbol"]] = float(micro) / 1e6
+    return out
+
+
+def read_market(http: Http, symbol: str, clock=time.time, prev: dict | None = None, refresh_quotes: bool = True,
+                shared: dict | None = None) -> dict:
     """One market's snapshot: books, Jupiter quotes for every size and side, reference price, per-venue errors.
 
-    The three prices that define the reference (Phoenix book, Hyperliquid book, Jupiter oracle price) are read first and
-    back to back, so the reference and every venue's basis to it describe one instant (about one second apart).
+    The three prices that define the reference (Phoenix book, Hyperliquid book, a live Jupiter quote) are read first
+    and back to back, so the reference and every venue's basis to it describe one instant (about one second apart).
+    Jupiter's price is the entry price of that live quote: /market-stats returns a cached price that sat 4-6 bps away
+    from the price Jupiter actually fills at (measured 2026-12-09), so it is used for volume only.
+
+    refresh_quotes=False reuses the per-size Jupiter quotes from `prev` (their fee structure moves slowly) and only
+    re-reads prices; `shared` carries per-cycle reads every market uses (Hyperliquid meta, Phoenix fee schedule).
     """
+    shared = shared if shared is not None else {}
     errors: dict[str, str] = {}
     out: dict = {"symbol": symbol, "venues": {}, "errors": errors}
     mint = MARKETS[symbol][0]
     raw: dict = {}
     for key, fn in (("phoenix_book", lambda: http.get(f"{PHOENIX}/v1/view/orderbook/{symbol}")),
                     ("hl_book", lambda: http.post(HYPERLIQUID, {"type": "l2Book", "coin": symbol})),
-                    ("jup_stats", lambda: http.get(f"{JUPITER}/market-stats?mint={mint}"))):
+                    ("jup_quote", lambda: http.post(f"{JUPITER}/positions/increase",
+                                                    jupiter_quote_body(symbol, "long", SIZES[0])))):
         try:
             raw[key] = (fn(), clock())
         except Exception as e:  # noqa: BLE001  one venue down must not take the market down
@@ -207,6 +226,9 @@ def read_market(http: Http, symbol: str, clock=time.time) -> dict:
         try:
             ph = parse_phoenix(raw["phoenix_book"][0], http.get(f"{PHOENIX}/v1/market/{symbol}/stats/latest"),
                                raw["phoenix_book"][1])
+            fees = shared.get("phoenix_taker") or {}
+            ph["taker_fee"] = fees.get(symbol, PHOENIX_TAKER)
+            ph["taker_fee_source"] = "phoenix /v1/view/markets" if symbol in fees else "default (fee list unavailable)"
             out["venues"]["phoenix"] = ph
             mids["phoenix"] = mid(ph)
         except Exception as e:  # noqa: BLE001
@@ -214,25 +236,39 @@ def read_market(http: Http, symbol: str, clock=time.time) -> dict:
     if "hl_book" in raw:
         try:
             coarse = http.post(HYPERLIQUID, {"type": "l2Book", "coin": symbol, "nSigFigs": 3})
-            meta = http.post(HYPERLIQUID, {"type": "metaAndAssetCtxs"})
+            if "hl_meta" not in shared:
+                shared["hl_meta"] = http.post(HYPERLIQUID, {"type": "metaAndAssetCtxs"})
+            meta = shared["hl_meta"]
             names = [a["name"] for a in meta[0]["universe"]]
             ctx = meta[1][names.index(symbol)] if symbol in names else None
             hl = parse_hyperliquid(raw["hl_book"][0], ctx, raw["hl_book"][1], coarse)
+            hl["taker_fee"] = HYPERLIQUID_TAKER
             out["venues"]["hyperliquid"] = hl
             mids["hyperliquid"] = mid(hl)
         except Exception as e:  # noqa: BLE001
             errors["hyperliquid"] = str(e)[:200]
-    if "jup_stats" in raw:
+    if "jup_quote" in raw:
         try:
-            st, t = raw["jup_stats"]
-            pool = http.get(f"{JUPITER}/pool-info?mint={mint}")
-            mids["jupiter"] = float(st["price"])
-            out["venues"]["jupiter"] = {"venue": "jupiter", "read_at": t, "price": float(st["price"]),
-                                        "day_volume_usd": float(st.get("volume") or 0) or None,
-                                        "open_fee_bps": float(pool.get("openFeePercent") or 0) * 100,
-                                        "borrow_per_hour": {"long": float(pool.get("longBorrowRatePercent") or 0) / 100,
-                                                            "short": float(pool.get("shortBorrowRatePercent") or 0) / 100},
-                                        "raw_quotes": {}}
+            q, t = raw["jup_quote"]
+            if q.get("serializedTxBase64"):
+                raise ValueError("Jupiter returned a transaction; the rail only accepts quotes")
+            price = float(q["quote"]["entryPriceUsd"])
+            pv = ((prev or {}).get("venues") or {}).get("jupiter") or {}
+            jup = {"venue": "jupiter", "read_at": t, "price": price, "price_source": "live quote entry price",
+                   "day_volume_usd": pv.get("day_volume_usd"), "open_fee_bps": pv.get("open_fee_bps"),
+                   "borrow_per_hour": pv.get("borrow_per_hour"),
+                   "raw_quotes": {} if refresh_quotes else dict(pv.get("raw_quotes") or {}),
+                   "quotes_read_at": t if refresh_quotes else pv.get("quotes_read_at")}
+            if refresh_quotes:
+                st = http.get(f"{JUPITER}/market-stats?mint={mint}")
+                pool = http.get(f"{JUPITER}/pool-info?mint={mint}")
+                jup.update(day_volume_usd=float(st.get("volume") or 0) or None,
+                           open_fee_bps=float(pool.get("openFeePercent") or 0) * 100,
+                           borrow_per_hour={"long": float(pool.get("longBorrowRatePercent") or 0) / 100,
+                                            "short": float(pool.get("shortBorrowRatePercent") or 0) / 100})
+                jup["raw_quotes"][f"long:{SIZES[0]}"] = _keep_quote(q)
+            out["venues"]["jupiter"] = jup
+            mids["jupiter"] = price
         except Exception as e:  # noqa: BLE001
             errors["jupiter"] = str(e)[:200]
 
@@ -243,16 +279,21 @@ def read_market(http: Http, symbol: str, clock=time.time) -> dict:
     out["ref"] = statistics.median(good)
     out["mids"] = mids
 
-    if "jupiter" in out["venues"]:
+    if "jupiter" in out["venues"] and refresh_quotes:
         for side in SIDES:
             for n in SIZES:
+                if f"{side}:{n}" in out["venues"]["jupiter"]["raw_quotes"]:
+                    continue
                 try:
                     q = http.post(f"{JUPITER}/positions/increase", jupiter_quote_body(symbol, side, n))
                     if q.get("serializedTxBase64"):
                         raise ValueError("Jupiter returned a transaction; the rail only accepts quotes")
-                    out["venues"]["jupiter"]["raw_quotes"][f"{side}:{n}"] = {
-                        k: (q.get("quote") or {}).get(k) for k in
-                        ("entryPriceUsd", "openFeeUsd", "positionSizeUsd", "priceImpactFeeBps", "priceImpactFeeUsd")}
+                    out["venues"]["jupiter"]["raw_quotes"][f"{side}:{n}"] = _keep_quote(q)
                 except Exception as e:  # noqa: BLE001
                     errors[f"jupiter:{side}:{n}"] = str(e)[:200]
     return out
+
+
+def _keep_quote(q: dict) -> dict:
+    return {k: (q.get("quote") or {}).get(k) for k in
+            ("entryPriceUsd", "openFeeUsd", "positionSizeUsd", "priceImpactFeeBps", "priceImpactFeeUsd")}

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perps Rail Quickstart</title>
+<meta name="description" content="Add Perps Rail to Claude, Cursor, a SendAI Agent Kit app or any MCP client in under two minutes. Read-only Solana perps routing: no key, no wallet.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' rx='200' fill='%23060709'/%3E%3Cpath d='M288 256L774 256L642 388L422 388L422 768L288 768Z' fill='%23f3f5f8'/%3E%3Cpath d='M476 446L738 446L608 576L476 576Z' fill='%2322c98e'/%3E%3Cpath d='M476 626L630 626L772 768L618 768Z' fill='%23f3f5f8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<style>
+.qs { max-width: 860px; }
+.qs h1 { font-size: clamp(30px, 4vw, 44px); margin-bottom: 12px; }
+.qs h2 { font-size: 22px; margin: 44px 0 6px; letter-spacing: -0.02em; }
+.qs p, .qs li { color: var(--fg2); max-width: 72ch; }
+.qs ol { padding-left: 22px; }
+.blk { position: relative; margin: 12px 0 0; }
+.blk .code { padding-right: 84px; white-space: pre; }
+.copy { position: absolute; top: 8px; right: 8px; min-height: 36px; padding: 0 12px; font-size: 13px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0 0; }
+.facts div { background: var(--p); border: 1px solid var(--ln); border-radius: 12px; padding: 14px 16px; font-size: 14px; color: var(--fg2); }
+.facts b { display: block; color: var(--fg); font-size: 15px; margin-bottom: 2px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
+.toc a { font-size: 14px; padding: 0 12px; min-height: 40px; display: inline-flex; align-items: center; border: 1px solid var(--ln2); border-radius: 8px; text-decoration: none; color: var(--fg2); }
+.toc a:hover { color: var(--fg); background: var(--chip); }
+@media (max-width: 720px) { .facts { grid-template-columns: 1fr; } .wrap { padding: 0 16px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap navin">
+    <a class="brand" href="/" aria-label="Perps Rail home">
+      <svg viewBox="0 0 1024 1024" aria-hidden="true"><path d="M288 256L774 256L642 388L422 388L422 768L288 768Z" fill="currentColor"/><path d="M476 446L738 446L608 576L476 576Z" class="blade"/><path d="M476 626L630 626L772 768L618 768Z" fill="currentColor"/></svg>
+      <span>Perps Rail</span>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="/">Live routes</a>
+      <a href="/skill.md">skill.md</a>
+      <a href="https://github.com/0x3f97/solana-fairvalue">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="sec">
+<div class="wrap qs">
+  <p class="eyebrow">Quickstart · about 2 minutes</p>
+  <h1>Give your agent Solana perps routing</h1>
+  <p>Perps Rail is an MCP server at <code>https://rail.ftkai.io/mcp</code> with two read-only tools. <b>rail_route</b> prices a SOL, BTC or ETH perp order on Phoenix, Jupiter Perps or a split of the two and returns the all-in cost. <b>rail_intent</b> checks the order against a spend policy first. You need no key, no wallet and no account.</p>
+  <div class="facts">
+    <div><b>Read-only</b>Simulated. Nothing is built, signed or sent.</div>
+    <div><b>Units</b>Order size in USD. Costs in USD and basis points (1 bp = 0.01%).</div>
+    <div><b>Fresh data</b>Prices refresh every 20 s. Limit: 120 calls/min per client.</div>
+  </div>
+  <nav class="toc" aria-label="Clients">
+    <a href="#claude-code">Claude Code</a><a href="#claude-desktop">Claude Desktop</a><a href="#cursor">Cursor</a>
+    <a href="#sendai">SendAI Agent Kit</a><a href="#python">Python</a><a href="#curl">curl</a>
+  </nav>
+
+  <h2 id="claude-code">Claude Code</h2>
+  <div class="blk"><pre class="code"><code>claude mcp add --transport http perps-rail https://rail.ftkai.io/mcp</code></pre><button class="btn copy" type="button">Copy</button></div>
+  <p>Then ask: <i>"Where is a $25k SOL long cheapest on Solana, all-in?"</i></p>
+
+  <h2 id="claude-desktop">Claude Desktop</h2>
+  <p>Go to <b>Settings → Connectors → Add custom connector</b> and paste <code>https://rail.ftkai.io/mcp</code>. If your plan has no custom connectors, add this to <code>claude_desktop_config.json</code> and restart Claude. It needs Node 18 or later.</p>
+  <div class="blk"><pre class="code"><code>{
+  "mcpServers": {
+    "perps-rail": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote@0.17.0", "https://rail.ftkai.io/mcp"]
+    }
+  }
+}</code></pre><button class="btn copy" type="button">Copy</button></div>
+
+  <h2 id="cursor">Cursor</h2>
+  <p><a href="cursor://anysphere.cursor-deeplink/mcp/install?name=perps-rail&amp;config=eyJ1cmwiOiJodHRwczovL3JhaWwuZnRrYWkuaW8vbWNwIn0=">Add to Cursor in one click</a>, or put this in <code>~/.cursor/mcp.json</code>:</p>
+  <div class="blk"><pre class="code"><code>{
+  "mcpServers": {
+    "perps-rail": { "url": "https://rail.ftkai.io/mcp" }
+  }
+}</code></pre><button class="btn copy" type="button">Copy</button></div>
+
+  <h2 id="sendai">SendAI Solana Agent Kit (Vercel AI SDK)</h2>
+  <p>Merge the Rail tools with your Agent Kit tools. The Rail only prices the order. Your agent still decides, and Agent Kit still signs.</p>
+  <div class="blk"><pre class="code"><code>npm i ai @ai-sdk/mcp solana-agent-kit</code></pre><button class="btn copy" type="button">Copy</button></div>
+  <div class="blk"><pre class="code"><code>import { createMCPClient } from "@ai-sdk/mcp";
+import { createVercelAITools } from "solana-agent-kit";
+
+const rail = await createMCPClient({
+  transport: { type: "http", url: "https://rail.ftkai.io/mcp" },
+});
+const tools = {
+  ...createVercelAITools(agent, agent.actions), // your existing SolanaAgentKit instance
+  ...(await rail.tools()),                       // adds rail_route and rail_intent
+};
+// pass `tools` to generateText / streamText as usual; call rail.close() on shutdown</code></pre><button class="btn copy" type="button">Copy</button></div>
+  <p>To call it without a model, for example in a bot:</p>
+  <div class="blk"><pre class="code"><code>const { rail_route } = await rail.tools();
+const r = await rail_route.execute({ market: "SOL", side: "long", notional: 25000 },
+                                   { toolCallId: "1", messages: [] });
+console.log(r.structuredContent.summary);</code></pre><button class="btn copy" type="button">Copy</button></div>
+
+  <h2 id="python">Python (official MCP SDK)</h2>
+  <div class="blk"><pre class="code"><code>import asyncio
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+async def main():
+    async with streamable_http_client("https://rail.ftkai.io/mcp") as (r, w, *_):
+        async with ClientSession(r, w) as s:
+            await s.initialize()
+            res = await s.call_tool("rail_route", {"market": "SOL", "side": "long", "notional": 25000})
+            print(res.content[0].text)
+
+asyncio.run(main())</code></pre><button class="btn copy" type="button">Copy</button></div>
+  <p>Run it with <code>uv run --with mcp python rail.py</code>.</p>
+
+  <h2 id="curl">curl (no MCP client)</h2>
+  <div class="blk"><pre class="code"><code>curl 'https://rail.ftkai.io/v1/rail/route?market=SOL&amp;side=long&amp;notional=25000'</code></pre><button class="btn copy" type="button">Copy</button></div>
+
+  <h2>Reading the answer</h2>
+  <ol>
+    <li><b>summary</b> is a one-line answer, for example <i>"SOL long $25,000.00: best = Jupiter Perps (single venue), venue cost 6.00 bps ($15.00); + builder 5 bps + protocol 1 bp = all-in 12.00 bps ($30.00)…"</i></li>
+    <li><b>all_in_usd / all_in_bps</b> are the cost to quote. They include the venue cost, the builder fee (<code>builder_bps</code>, default 5, paid to whoever sends the order; pass 0 for the raw cost) and the 1 bp protocol fee.</li>
+    <li><b>plan</b> shows the chosen single venue or split. <b>venues[]</b> shows each venue's price, impact and fee. <b>vs_hyperliquid_wallet</b> shows the same order through a Hyperliquid wallet.</li>
+    <li>The same arguments within one snapshot return the same <b>quote_id</b>, so retries are safe.</li>
+  </ol>
+  <p class="fine">Agents: the same guide in Markdown is at <a href="/skill.md">/skill.md</a>. Service status: <a href="/healthz">/healthz</a>. The builder and protocol fees are simulated, because Rail's Phoenix builder code and Jupiter fee splitter are not live on mainnet yet.</p>
+</div>
+</main>
+
+<footer class="foot">
+  <div class="wrap footin">
+    <span>Perps Rail by FTK · read-only demo on live public data</span>
+    <span>Not an offer or advice. No order is built, signed or sent.</span>
+  </div>
+</footer>
+<script>
+document.querySelectorAll(".blk").forEach(function (b) {
+  var btn = b.querySelector(".copy");
+  btn.addEventListener("click", function () {
+    var text = b.querySelector("code").textContent;
+    var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1500); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done, function () { btn.textContent = "Select"; }); }
+  });
+});
+</script>
+</body>
+</html>

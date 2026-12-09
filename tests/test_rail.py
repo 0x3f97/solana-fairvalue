@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 
 import pytest
 
@@ -90,7 +91,9 @@ def test_jupiter_cost_interpolates_between_quoted_sizes_and_refuses_above_larges
 def test_small_order_goes_to_phoenix_top_of_book():
     r = R.route(snapshot(), "SOL", "long", 5_000, builder_bps=5, now=NOW)
     assert r["ok"] and r["plan"] == {"type": "single", "venue": "phoenix", "label": "Phoenix",
-                                     "cost_bps": pytest.approx(r["plan"]["cost_bps"]), "cost_usd": r["plan"]["cost_usd"]}
+                                     "cost_bps": pytest.approx(r["plan"]["cost_bps"]), "cost_usd": r["plan"]["cost_usd"],
+                                     "why_not_split": r["plan"]["why_not_split"]}
+    assert "0.05 bps" in r["plan"]["why_not_split"]
     assert r["fees"]["builder_usd"] == pytest.approx(2.5) and r["fees"]["protocol_usd"] == pytest.approx(0.5)
     assert r["all_in_bps"] == pytest.approx(r["plan"]["cost_bps"] + 5 + R.PROTOCOL_FEE_BPS, abs=1e-3)
 
@@ -186,7 +189,96 @@ def test_stale_or_missing_snapshot_is_503(snap_path, tmp_path):
 
 def test_static_page_has_no_external_runtime_and_no_secrets():
     root = os.path.join(os.path.dirname(os.path.dirname(__file__)), "rail_static")
-    for name in ("index.html", "app.js", "style.css"):
+    for name in ("index.html", "app.js", "style.css", "quickstart.html", "skill.md"):
         text = open(os.path.join(root, name)).read()
         assert "<script src=\"http" not in text and "fonts.googleapis" not in text
         assert "PRIVATE" not in text.upper().replace("PRIVATE KEYS", "")
+        assert not re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text), name  # no server IPs in public files
+
+
+def test_onboarding_pages_are_served(tmp_path):
+    root = os.path.join(os.path.dirname(os.path.dirname(__file__)), "rail_static")
+    srv = __import__("http.server").server.ThreadingHTTPServer(("127.0.0.1", 0), S.make_handler(str(tmp_path / "x.json"),
+                                                                                               root, log=lambda r: None))
+    __import__("threading").Thread(target=srv.serve_forever, daemon=True).start()
+    import urllib.request
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        with urllib.request.urlopen(base + "/quickstart") as r:
+            assert r.headers["Content-Type"].startswith("text/html") and b"rail_route" in r.read()
+        with urllib.request.urlopen(base + "/skill.md") as r:
+            body = r.read().decode()
+            assert r.headers["Content-Type"].startswith("text/markdown") and body.startswith("---\nname: perps-rail")
+    finally:
+        srv.shutdown()
+
+
+# ---------------------------------------------------------------- collection (fake HTTP, no network)
+
+class FakeHttp:
+    """Answers the venue endpoints from canned data and records every URL hit."""
+
+    def __init__(self, jup_entry=100.02, stats_price=99.5):
+        self.urls, self.calls, self.jup_entry, self.stats_price = [], 0, jup_entry, stats_price
+
+    def _hit(self, url, body=None):
+        self.calls += 1
+        self.urls.append(url + ("#" + body.get("type", body.get("side", "")) if body else ""))
+        if url.endswith("/v1/view/markets"):
+            return {"markets": [{"symbol": "SOL", "fees": {"takerFeeMicro": 400}}]}
+        if "/orderbook/" in url:
+            return {"bids": [[99.99, 1e6]], "asks": [[100.01, 1e6]]}
+        if "/stats/latest" in url:
+            return {"mark_price": 100, "day_volume_usd": 1e6}
+        if url == V.HYPERLIQUID:
+            if body["type"] == "metaAndAssetCtxs":
+                return [{"universe": [{"name": "SOL"}]}, [{"dayNtlVlm": "1", "funding": "0"}]]
+            return {"levels": [[{"px": "99.98", "sz": "1e6"}], [{"px": "100.02", "sz": "1e6"}]]}
+        if "/market-stats" in url:
+            return {"price": str(self.stats_price), "volume": "5"}
+        if "/pool-info" in url:
+            return {"openFeePercent": "0.06"}
+        if url.endswith("/positions/increase"):
+            n = float(body["sizeUsdDelta"]) / 1e6
+            return {"quote": jq(self.jup_entry, 6e-4 * n, n)}
+        raise AssertionError(url)
+
+    def get(self, url):
+        return self._hit(url)
+
+    def post(self, url, body):
+        return self._hit(url, body)
+
+
+def test_jupiter_price_is_the_live_quote_not_the_cached_market_stats_price():
+    from rail import writer as W
+    snap = W.collect(FakeHttp(jup_entry=100.02, stats_price=99.5), clock=lambda: NOW)
+    m = snap["markets"]["SOL"]
+    assert m["venues"]["jupiter"]["price"] == pytest.approx(100.02) and m["mids"]["jupiter"] == pytest.approx(100.02)
+    assert m["venues"]["phoenix"]["taker_fee"] == pytest.approx(0.0004)  # read from Phoenix's fee list, not hardcoded
+    assert len(m["venues"]["jupiter"]["raw_quotes"]) == len(V.SIDES) * len(V.SIZES)
+    r = R.route(snap, "SOL", "long", 1000, 0, now=NOW)
+    ph = next(v for v in r["venues"] if v["venue"] == "phoenix")
+    assert ph["fee_bps"] == pytest.approx(4.0)
+
+
+def test_price_only_cycle_reuses_jupiter_size_quotes_and_rereads_prices():
+    from rail import writer as W
+    first = W.collect(FakeHttp(jup_entry=100.0), clock=lambda: NOW)
+    h = FakeHttp(jup_entry=100.5)
+    second = W.collect(h, clock=lambda: NOW + 20, prev=first, refresh_quotes=False)
+    j = second["markets"]["SOL"]["venues"]["jupiter"]
+    assert j["price"] == pytest.approx(100.5) and j["quotes_read_at"] == NOW
+    assert j["raw_quotes"] == first["markets"]["SOL"]["venues"]["jupiter"]["raw_quotes"]
+    assert second["markets"]["SOL"]["venues"]["phoenix"]["taker_fee"] == pytest.approx(0.0004)
+    hits = " ".join(h.urls)
+    assert "/market-stats" not in hits and "/v1/view/markets" not in hits
+    assert sum("/positions/increase" in u for u in h.urls) == len(V.MARKETS)  # one price quote per market
+    assert h.calls < 20
+
+
+def test_old_jupiter_size_quotes_are_not_routed():
+    s = snapshot()
+    s["markets"]["SOL"]["venues"]["jupiter"]["quotes_read_at"] = NOW - R.QUOTES_STALE_AFTER_S - 1
+    r = R.route(s, "SOL", "long", 5_000, 5, now=NOW)
+    assert next(v for v in r["venues"] if v["venue"] == "jupiter")["reason"] == "no fresh data"

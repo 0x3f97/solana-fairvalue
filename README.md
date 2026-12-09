@@ -3,7 +3,8 @@
 **One endpoint for any Solana wallet, app or AI agent. It finds the cheapest Solana perps venue for each order, adds the
 builder's fee to every fill, and checks the agent's spend policy before anything is routed.**
 
-Live demo: **https://rail.ftkai.io** · API: `https://rail.ftkai.io/v1/rail/...` · Previous entry, now the
+Live demo: **https://rail.ftkai.io** · Agents: **[2-minute quickstart](https://rail.ftkai.io/quickstart)**, MCP
+`https://rail.ftkai.io/mcp`, [skill.md](https://rail.ftkai.io/skill.md) · API: `https://rail.ftkai.io/v1/rail/...` · Previous entry, now the
 prediction-market module: [Solana Fair Value](docs/FAIRVALUE.md) (https://fairvalue.ftkai.io)
 
 ![Perps Rail](docs/rail-hero.png)
@@ -72,30 +73,53 @@ curl 'https://rail.ftkai.io/v1/rail/intent?market=BTC&side=short&notional=80000&
 curl 'https://rail.ftkai.io/v1/rail/board?builder_bps=5'
 ```
 
-Responses return `422` for a bad parameter, and `503` with `Retry-After` when the snapshot is older than 10 minutes.
+Responses return `422` for a bad parameter (the message names the allowed values and units), `429` with
+`Retry-After` above 120 requests a minute per client (burst 60), and `503` with `Retry-After` when venue data is older
+than 3 minutes. `GET /healthz` reports snapshot age, per-venue errors, the deployed commit and 24 h uptime.
 
-### MCP: `rail.route` for agents
+### MCP for agents: `rail_route` and `rail_intent`
 
 `https://rail.ftkai.io/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP,
-stateless, plain JSON responses). It exposes two read-only tools that run the same code as the HTTP API:
+stateless, plain JSON responses), listed in the official MCP Registry as `io.ftkai/perps-rail`. Two read-only tools
+run the same code as the HTTP API:
 
-| Tool | What it returns |
-|---|---|
-| `rail.route` | `{market, side, notional, builder_bps?}` → per-venue all-in cost, best venue or Phoenix + Jupiter split, builder + protocol fee, Hyperliquid-wallet comparison |
-| `rail.intent` | the same plus a spend policy `{markets?, max_notional?, leverage?, max_leverage?, max_cost_bps?}` → allow/deny with reasons and a **simulated** ticket |
+| Tool | Arguments | Returns |
+|---|---|---|
+| `rail_route` | `market` (SOL/BTC/ETH), `side` (long/short), `notional` (USD), `builder_bps?` (0-10, default 5) | `summary`, `all_in_usd` / `all_in_bps`, `plan` (single venue or Phoenix + Jupiter split), per-venue cost, fees, Hyperliquid-wallet comparison, `quote_id` |
+| `rail_intent` | the same + policy `markets?`, `max_notional?`, `leverage?`, `max_leverage?`, `max_cost_bps?` | `decision` allow/deny with `reasons`, the route, and a **simulated** ticket |
 
-Nothing is built, signed or sent; every result carries `"mode": "simulated"`.
+Setup for Claude Code, Claude Desktop, Cursor, SendAI Agent Kit (Vercel AI SDK), Python and curl:
+**https://rail.ftkai.io/quickstart**. The shortest path:
 
 ```bash
-# Claude Code
 claude mcp add --transport http perps-rail https://rail.ftkai.io/mcp
-
-# Raw JSON-RPC
-curl -s https://rail.ftkai.io/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-  "params":{"name":"rail.route","arguments":{"market":"SOL","side":"long","notional":25000,"builder_bps":5}}}'
 ```
 
-Other MCP clients (Cursor, Claude Desktop through `mcp-remote`, any Streamable-HTTP client) take the same URL.
+Built for agents:
+
+- Units are stated everywhere: `notional` and `*_usd` are USD of position size, `*_bps` are basis points of
+  notional, and positive cost means paying more than the reference price. Every argument has a description and
+  an example, and both tools declare an `outputSchema`.
+- Every result starts with a one-line `summary`. The same arguments within one snapshot return the same result and
+  `quote_id`, so retries are safe.
+- Errors are tool results that say what to send, for example `unknown argument(s): size. rail_route takes: ...
+  Order size goes in notional (USD). Example: {...}`. Stale data says when to retry.
+- Tool names use underscores, because the Claude and OpenAI tool APIs reject dots. The original `rail.route` and
+  `rail.intent` names are still accepted.
+- Nothing is built, signed or sent. Every result carries `"mode": "simulated"`, and the builder and protocol fees are
+  marked as simulated until the on-chain pieces below are live.
+
+Measured on 2026-12-09 (details in [docs/RAIL_ACCURACY.md](docs/RAIL_ACCURACY.md)):
+
+| | Before (0.2.0) | After (0.3.0) |
+|---|---|---|
+| `rail_route` latency through Cloudflare, p50 / p95 (60 calls, from Asia) | 161 / 277 ms | 177 / 293 ms (server time 0.7 / 1.8 ms) |
+| Venue choice equals the live cheapest venue (48 samples) | 32 / 48 | **45 / 48** |
+| Worst extra cost from a wrong choice | 10.9 bps | **1.6 bps** |
+| Jupiter cost error vs a live quote, p50 / max | 6.6 / 13.1 bps | **2.0 / 6.2 bps** |
+| Phoenix cost error vs the live book, p50 / max | 2.9 / 13.7 bps | **1.8 / 6.2 bps** |
+| Venue data age when quoted | up to 120 s | up to 20 s |
+| Copy-paste to first answer in Claude Code | not measured | 12 s |
 
 ## On-chain pieces
 
@@ -136,17 +160,22 @@ cd flight_sim && npm ci && npm run fetch-programs && npm test   # writes out/fli
 ```
  wallet / app / agent ──intent──▶ rail.server ── policy gate ──▶ router ──▶ plan + fees (+ simulated ticket)
                                        ▲                                      (no network at request time)
-                                       │ snapshot (atomic file, every 2 min)
-                                  rail.writer ──▶ Phoenix book + stats · Hyperliquid l2Book (+aggregated) · Jupiter
-                                                  market-stats, pool-info, 24 position quotes (keyless, no wallet)
+                                       │ snapshot (atomic file, prices every 20 s)
+                                  rail.writer ──▶ Phoenix book + stats + fee list · Hyperliquid l2Book (+aggregated)
+                                                  · Jupiter: a live quote for the price every 20 s, 24 per-size
+                                                  quotes + pool-info every 2 min (keyless, no wallet)
 ```
 
 - Python standard library only. One writer process and one server process (systemd on a small VPS).
 - `rail/venues.py` holds the venue adapters and cost math, `rail/router.py` holds routing, splits, fees and the policy
   gate (pure functions), `rail/writer.py` and `rail/server.py` are the processes, and `rail_static/` is the page.
-- `rail/mcp.py` is the MCP endpoint (`POST /mcp`) over the same handler.
-- Tests: `uv run --with pytest python -m pytest -q tests` (100 tests: 31 for the Rail and its MCP endpoint, 69 for the
-  fair-value module), plus the program and Flight suites above.
+- `rail/mcp.py` is the MCP endpoint (`POST /mcp`) over the same handler. `rail/uptime.py` probes the public URL every
+  minute (systemd timer: `/healthz` plus one real MCP call) and feeds `uptime` in `/healthz`.
+- The server logs one JSON line per API/MCP request (tool, status, ms, MCP client name, a salted client hash). It
+  logs no IP addresses and no request bodies.
+- Tests: `uv run --with pytest python -m pytest -q tests` (115 tests: 46 for the Rail and its MCP endpoint, 69 for the
+  fair-value module), plus the program and Flight suites above. `tools/rail_accuracy.py` re-runs the accuracy check
+  against live venues.
 
 Run it locally:
 

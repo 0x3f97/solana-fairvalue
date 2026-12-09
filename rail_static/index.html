@@ -26,6 +26,7 @@
       <a href="#board">Live routes</a>
       <a href="#try">Try it</a>
       <a href="#api">API</a>
+      <a href="/quickstart">Agents</a>
       <a href="https://github.com/0x3f97/solana-fairvalue">GitHub</a>
     </nav>
   </div>
@@ -174,8 +175,11 @@
 curl 'https://rail.ftkai.io/v1/rail/intent?market=BTC&amp;side=short&amp;notional=80000&amp;leverage=5\
 &amp;builder_bps=5&amp;max_notional=50000&amp;max_leverage=10&amp;markets=SOL,BTC&amp;max_cost_bps=20'
 
-curl 'https://rail.ftkai.io/v1/rail/board?builder_bps=5'</code></pre>
-    <div class="ctas apicta"><a class="btn pri" href="https://github.com/0x3f97/solana-fairvalue">Read the code on GitHub</a><a class="btn" href="/v1/rail/board?builder_bps=5">Open the live board JSON</a></div>
+curl 'https://rail.ftkai.io/v1/rail/board?builder_bps=5'
+
+# MCP for agents: tools rail_route and rail_intent
+claude mcp add --transport http perps-rail https://rail.ftkai.io/mcp</code></pre>
+    <div class="ctas apicta"><a class="btn pri" href="/quickstart">Agent quickstart</a><a class="btn" href="https://github.com/0x3f97/solana-fairvalue">Read the code on GitHub</a><a class="btn" href="/v1/rail/board?builder_bps=5">Open the live board JSON</a></div>
     <p class="fine">Also by FTK: <a href="https://fairvalue.ftkai.io">Solana Fair Value</a>, the prediction-market pricing check that becomes the Rail's event-contract module.</p>
   </div>
 </section>
