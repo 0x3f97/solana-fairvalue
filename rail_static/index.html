@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perps Rail · Builder codes for Solana perps</title>
+<meta name="description" content="One endpoint for any Solana wallet, app or AI agent: best execution across Solana perps venues, a builder fee on every fill, and spend policies enforced before routing.">
+<meta property="og:title" content="Perps Rail · Builder codes for Solana perps">
+<meta property="og:description" content="Hyperliquid paid frontends $30.6M in builder fees in 30 days. Solana has no equivalent. Perps Rail is that layer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rail.ftkai.io/">
+<meta name="twitter:card" content="summary">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' rx='200' fill='%23060709'/%3E%3Cpath d='M288 256L774 256L642 388L422 388L422 768L288 768Z' fill='%23f3f5f8'/%3E%3Cpath d='M476 446L738 446L608 576L476 576Z' fill='%2322c98e'/%3E%3Cpath d='M476 626L630 626L772 768L618 768Z' fill='%23f3f5f8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap navin">
+    <a class="brand" href="/" aria-label="Perps Rail home">
+      <svg viewBox="0 0 1024 1024" aria-hidden="true"><path d="M288 256L774 256L642 388L422 388L422 768L288 768Z" fill="currentColor"/><path d="M476 446L738 446L608 576L476 576Z" class="blade"/><path d="M476 626L630 626L772 768L618 768Z" fill="currentColor"/></svg>
+      <span>Perps Rail</span>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#board">Live routes</a>
+      <a href="#try">Try it</a>
+      <a href="#api">API</a>
+      <a href="https://github.com/0x3f97/solana-fairvalue">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="wrap herogrid">
+    <div class="herocopy">
+      <p class="eyebrow">Builder codes for all of Solana perps</p>
+      <h1>Your users trade perps. Your wallet should earn on every fill, on Solana.</h1>
+      <p class="lede">Hyperliquid paid wallets and apps <b class="num">$30.6M</b> in builder fees in the last 30 days. Solana has no venue-neutral equivalent. Perps Rail gives any wallet, app or AI agent one endpoint: best execution across Solana venues, your fee on every fill, and spend limits checked before an order is routed.</p>
+      <div class="ctas">
+        <a class="btn pri" href="#try">Route an order</a>
+        <a class="btn" href="#api">Read the API</a>
+      </div>
+      <p class="fine">Live public data. Demo mode: no keys, no transactions, no funds.</p>
+    </div>
+    <div class="card live" aria-live="polite">
+      <div class="cardhead">
+        <span class="dot" id="hdot" aria-hidden="true"></span>
+        <span id="htitle">Loading live route…</span>
+      </div>
+      <div id="hbars" class="bars"></div>
+      <dl class="kv" id="hkv"></dl>
+      <a class="btn cardcta" href="#try">Try this order with an agent policy</a>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="why">
+  <div class="wrap">
+    <h2 id="why">Why now</h2>
+    <div class="stats">
+      <div class="stat"><span class="big num">$30.6M</span><span>fees earned by 280 Hyperliquid frontends in 30 days, up 47% month on month</span><a href="https://defillama.com/protocols/interface">DefiLlama, 2026-12-09</a></div>
+      <div class="stat"><span class="big num">$20.6M+</span><span>earned by Phantom, a Solana wallet, sending its users' perps to Hyperliquid</span><a href="https://www.coingecko.com/research/publications/top-hyperliquid-builders">CoinGecko Research</a></div>
+      <div class="stat"><span class="big num">+87%</span><span>Jupiter Perps fees, 30 days ($15.6M). Its perps API has no builder fee field</span><a href="https://perps-api.jup.ag/v1/docs">Jupiter Perps API</a></div>
+      <div class="stat"><span class="big num">$5</span><span>30-day fees of the only Solana perps builder DefiLlama tracks (Ryntra, on Phoenix Flight)</span><a href="https://defillama.com/protocols/interface/solana">DefiLlama, 2026-12-09</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="board" class="sec" aria-labelledby="boardh">
+  <div class="wrap">
+    <div class="sechead">
+      <div>
+        <h2 id="boardh">Live routes</h2>
+        <p class="sub">All-in entry cost in basis points against one reference price per market (median of venue mids). Lower is better; negative means price improvement.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Side">
+        <button type="button" data-side="long" class="on" aria-pressed="true">Long</button>
+        <button type="button" data-side="short" aria-pressed="false">Short</button>
+      </div>
+    </div>
+    <div class="tw">
+      <table>
+        <colgroup><col style="width:9%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:22%"><col style="width:16%"><col style="width:18%"></colgroup>
+        <thead><tr>
+          <th>Market</th><th class="r">Size</th><th class="r">Phoenix</th><th class="r">Jupiter Perps</th>
+          <th>Rail route</th><th class="r">All-in, 5 bps builder</th><th class="r">Hyperliquid + 5 bps wallet</th>
+        </tr></thead>
+        <tbody id="boardbody"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="fine" id="boardmeta"></p>
+  </div>
+</section>
+
+<section id="try" class="sec alt" aria-labelledby="tryh">
+  <div class="wrap trygrid">
+    <form id="f" class="card form" novalidate>
+      <h2 id="tryh">Route an order as an agent</h2>
+      <p class="sub">The policy is checked before routing, so a prompt cannot raise its own limits.</p>
+      <div class="row3">
+        <label>Market<select name="market"><option>SOL</option><option>BTC</option><option>ETH</option></select></label>
+        <label>Side<select name="side"><option value="long">Long</option><option value="short">Short</option></select></label>
+        <label>Size, USD<input name="notional" type="number" inputmode="decimal" min="10" max="1000000" value="25000"></label>
+      </div>
+      <div class="row3">
+        <label>Leverage<input name="leverage" type="number" inputmode="decimal" min="1" max="250" value="5"></label>
+        <label>Builder fee, bps<input name="builder_bps" type="number" inputmode="decimal" min="0" max="10" step="0.5" value="5"></label>
+        <span></span>
+      </div>
+      <fieldset>
+        <legend>Agent policy</legend>
+        <div class="row3">
+          <label>Max size, USD<input name="max_notional" type="number" inputmode="decimal" value="50000"></label>
+          <label>Max leverage<input name="max_leverage" type="number" inputmode="decimal" value="10"></label>
+          <label>Max all-in, bps<input name="max_cost_bps" type="number" inputmode="decimal" value="20"></label>
+        </div>
+        <label>Allowed markets<input name="markets" value="SOL,BTC,ETH" autocomplete="off"></label>
+      </fieldset>
+      <button class="btn pri" type="submit">Check and route</button>
+    </form>
+    <div class="card result" id="out" aria-live="polite"><p class="muted">Submit the form to see the decision, the route and the fee split.</p></div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="revh">
+  <div class="wrap revgrid">
+    <div>
+      <h2 id="revh">What a builder earns</h2>
+      <p class="sub">Your fee goes to your address on every fill. Perps Rail keeps 1 bp.</p>
+      <label class="slider">Monthly perps volume your users route
+        <input id="vol" type="range" min="1" max="500" value="50" aria-describedby="volv">
+        <output id="volv" class="num">$50M</output></label>
+      <label class="slider">Your builder fee
+        <input id="bps" type="range" min="0" max="10" step="0.5" value="5" aria-describedby="bpsv">
+        <output id="bpsv" class="num">5 bps</output></label>
+    </div>
+    <div class="card revcard">
+      <span class="muted">Builder revenue per month</span>
+      <span class="huge num" id="rev">$25,000</span>
+      <span class="muted">Protocol fee to Perps Rail: <b class="num" id="prot">$5,000</b></span>
+      <a class="btn pri cardcta" href="https://github.com/0x3f97/solana-fairvalue/issues/new?title=Builder%20code%20request">Request a builder code</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" aria-labelledby="howh">
+  <div class="wrap">
+    <h2 id="howh">How it works</h2>
+    <ol class="steps">
+      <li><b>One integration.</b> A wallet, app or agent sends an intent: market, side, size, its builder fee and its policy.</li>
+      <li><b>Policy gate.</b> Size, leverage, market allowlist and cost caps are checked first. A failed check is a refusal, not a warning.</li>
+      <li><b>Best execution.</b> Live order books (Phoenix) and pool quotes (Jupiter Perps) are priced against one reference; size is split when that is cheaper.</li>
+      <li><b>Fee split.</b> Builder fee to the builder, 1 bp to the protocol. Phoenix Flight builder codes carry it natively; Jupiter fills go through a fee-splitter program (next).</li>
+    </ol>
+    <svg class="arch" viewBox="0 0 960 170" role="img" aria-label="Wallet, app or agent sends an intent to the Perps Rail policy gate and router, which sends fills to Phoenix and Jupiter Perps, and the fee splitter pays the builder">
+      <g class="box"><rect x="10" y="55" width="170" height="60" rx="10"/><text x="95" y="82">Wallet · app · agent</text><text x="95" y="100" class="t2">intent + builder fee</text></g>
+      <g class="box hi"><rect x="250" y="40" width="220" height="90" rx="10"/><text x="360" y="72">Perps Rail</text><text x="360" y="92" class="t2">policy gate → router</text><text x="360" y="110" class="t2">split · best price</text></g>
+      <g class="box"><rect x="540" y="15" width="180" height="56" rx="10"/><text x="630" y="40">Phoenix</text><text x="630" y="58" class="t2">CLOB · Flight builder</text></g>
+      <g class="box"><rect x="540" y="99" width="180" height="56" rx="10"/><text x="630" y="124">Jupiter Perps</text><text x="630" y="142" class="t2">JLP pool · quoted</text></g>
+      <g class="box"><rect x="790" y="55" width="160" height="60" rx="10"/><text x="870" y="82">Fee split</text><text x="870" y="100" class="t2">builder · protocol</text></g>
+      <path class="ar" d="M180 85H246M470 75L536 45M470 95L536 125M720 45L786 78M720 125L786 92"/>
+    </svg>
+  </div>
+</section>
+
+<section id="api" class="sec" aria-labelledby="apih">
+  <div class="wrap">
+    <h2 id="apih">API</h2>
+    <p class="sub">Public, read-only, JSON. Same snapshot as this page.</p>
+<pre class="code"><code>curl 'https://rail.ftkai.io/v1/rail/route?market=SOL&amp;side=long&amp;notional=25000&amp;builder_bps=5'
+
+curl 'https://rail.ftkai.io/v1/rail/intent?market=BTC&amp;side=short&amp;notional=80000&amp;leverage=5\
+&amp;builder_bps=5&amp;max_notional=50000&amp;max_leverage=10&amp;markets=SOL,BTC&amp;max_cost_bps=20'
+
+curl 'https://rail.ftkai.io/v1/rail/board?builder_bps=5'</code></pre>
+    <div class="ctas apicta"><a class="btn pri" href="https://github.com/0x3f97/solana-fairvalue">Read the code on GitHub</a><a class="btn" href="/v1/rail/board?builder_bps=5">Open the live board JSON</a></div>
+    <p class="fine">Also by FTK: <a href="https://fairvalue.ftkai.io">Solana Fair Value</a>, the prediction-market pricing check that becomes the Rail's event-contract module.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap footin">
+    <span>Perps Rail by FTK · demo on live public data</span>
+    <span>Not an offer or advice. No order is built, signed or sent.</span>
+  </div>
+</footer>
+<script src="app.js" defer></script>
+</body>
+</html>
