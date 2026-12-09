@@ -9,6 +9,7 @@ GET /v1/rail/intent?market=SOL&side=long&notional=25000&leverage=5&builder_bps=5
                    &max_notional=10000&max_leverage=10&markets=SOL,BTC&max_cost_bps=15
     Agent gate: the policy is checked before routing; returns allow/deny, reasons and a SIMULATED ticket.
 GET /v1/rail/board?builder_bps=5   every market x side x standard size.
+POST /mcp   MCP (Streamable HTTP, stateless, JSON responses): tools rail.route and rail.intent. See rail/mcp.py.
 GET /healthz
     422 bad parameter, 503 snapshot missing or older than 10 minutes.
 """
@@ -24,10 +25,12 @@ from urllib.parse import parse_qs, urlparse
 
 from sfv.snapshot import load
 
+from . import mcp as M
 from . import router as R
 from . import venues as V
 
 RETRY_AFTER_S = 60
+MAX_MCP_BODY = 64 * 1024
 
 
 def _num(q: dict, key: str, lo: float, hi: float, default=None, required=False):
@@ -137,12 +140,42 @@ def make_handler(snapshot_path: str, static_dir: str):
             if not head:
                 self.wfile.write(body)
 
+        def do_POST(self):
+            p = urlparse(self.path).path.rstrip("/")
+            if p != "/mcp":
+                return self._send(404, b'{"error":"not found"}', "application/json; charset=utf-8")
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                return self._send(415, b'{"error":"Content-Type must be application/json"}',
+                                  "application/json; charset=utf-8")
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                n = -1
+            if not 0 < n <= MAX_MCP_BODY:
+                return self._send(413 if n > MAX_MCP_BODY else 400, b'{"error":"bad Content-Length"}',
+                                  "application/json; charset=utf-8")
+            st, body = M.handle_mcp(handle, snapshot_path, self.rfile.read(n))
+            cors = {"Access-Control-Allow-Origin": "*"}
+            if body is None:
+                return self._send(st, b"", "application/json; charset=utf-8", cors)
+            return self._send(st, json.dumps(body, separators=(",", ":")).encode(),
+                              "application/json; charset=utf-8", cors)
+
+        def do_OPTIONS(self):
+            self._send(204, b"", "text/plain", {
+                "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id"})
+
         def do_HEAD(self):
             self.do_GET(head=True)
 
         def do_GET(self, head=False):
             u = urlparse(self.path)
             p = u.path.rstrip("/") or "/"
+            if p == "/mcp":
+                return self._send(405, b'{"error":"POST JSON-RPC to /mcp; no SSE stream is offered"}',
+                                  "application/json; charset=utf-8", {"Allow": "POST, OPTIONS"}, head)
             if p.startswith("/v1/") or p == "/healthz":
                 st, body = handle(snapshot_path, p, u.query)
                 extra = {"Access-Control-Allow-Origin": "*"}

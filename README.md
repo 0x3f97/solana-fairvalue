@@ -74,6 +74,63 @@ curl 'https://rail.ftkai.io/v1/rail/board?builder_bps=5'
 
 Responses return `422` for a bad parameter, and `503` with `Retry-After` when the snapshot is older than 10 minutes.
 
+### MCP: `rail.route` for agents
+
+`https://rail.ftkai.io/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP,
+stateless, plain JSON responses). It exposes two read-only tools that run the same code as the HTTP API:
+
+| Tool | What it returns |
+|---|---|
+| `rail.route` | `{market, side, notional, builder_bps?}` → per-venue all-in cost, best venue or Phoenix + Jupiter split, builder + protocol fee, Hyperliquid-wallet comparison |
+| `rail.intent` | the same plus a spend policy `{markets?, max_notional?, leverage?, max_leverage?, max_cost_bps?}` → allow/deny with reasons and a **simulated** ticket |
+
+Nothing is built, signed or sent; every result carries `"mode": "simulated"`.
+
+```bash
+# Claude Code
+claude mcp add --transport http perps-rail https://rail.ftkai.io/mcp
+
+# Raw JSON-RPC
+curl -s https://rail.ftkai.io/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
+  "params":{"name":"rail.route","arguments":{"market":"SOL","side":"long","notional":25000,"builder_bps":5}}}'
+```
+
+Other MCP clients (Cursor, Claude Desktop through `mcp-remote`, any Streamable-HTTP client) take the same URL.
+
+## On-chain pieces
+
+### Fee splitter for the Jupiter leg (`programs/rail-fee-splitter`)
+
+Jupiter Perps has no integrator fee on opens, so a Rail-routed Jupiter leg pays the builder through a small native
+Solana program in the same transaction: `PayFees{notional, builder_bps, route_id}` moves
+`notional × builder_bps / 10⁴` from the trader's USDC account to the builder's, and `notional × protocol_bps / 10⁴` to
+the Rail treasury fixed in a config PDA, then logs `rail-fee route=… builder=… protocol=…`. The program never holds
+funds; the trader signs both SPL transfers. Ceilings of 10 bps (builder) and 10 bps (protocol) are compiled in; the
+treasury, mint and bps live in the config PDA and only its admin can change the bps.
+
+```bash
+cd programs/rail-fee-splitter
+cargo build-sbf --arch v0 && cargo test     # 12 tests: 2 unit, 10 running the compiled .so in LiteSVM with SPL Token
+```
+
+The tests cover the split ($25,000 at 5 + 1 bps → $12.50 builder, $2.50 treasury, one transaction), 0-bps builders,
+and refusals: builder bps above the cap, a spoofed treasury, a wrong-mint account, an unsigned or foreign trader, a
+config the program does not own, a non-admin parameter change, and a second init. Devnet deployment status is in
+[docs/RAIL_ONCHAIN.md](docs/RAIL_ONCHAIN.md).
+
+### Phoenix Flight builder code (`flight_sim/`)
+
+Phoenix's builder-code layer, Flight, is mainnet-only (no devnet deployment). `flight_sim/` runs the live mainnet Phoenix
+Eternal, Ember, Hawkeye and Flight programs (dumped with `solana program dump`, hashes in the report) inside LiteSVM
+through Phoenix's own Rise SDK test harness. The suite registers the Rail as a Flight builder at 5 bps, sends the same
+10 SOL market buy once directly and once wrapped by Flight, and checks that the wrapped order is a Flight instruction,
+that the builder's trader account gains 5.005 bps of the filled notional, that the routed trader pays exactly that
+much more, that a 2 bps per-order override works, and that a 101 bps override is rejected on chain.
+
+```bash
+cd flight_sim && npm ci && npm run fetch-programs && npm test   # writes out/flight-e2e.json
+```
+
 ## Architecture
 
 ```
@@ -87,7 +144,9 @@ Responses return `422` for a bad parameter, and `503` with `Retry-After` when th
 - Python standard library only. One writer process and one server process (systemd on a small VPS).
 - `rail/venues.py` holds the venue adapters and cost math, `rail/router.py` holds routing, splits, fees and the policy
   gate (pure functions), `rail/writer.py` and `rail/server.py` are the processes, and `rail_static/` is the page.
-- Tests: `uv run --with pytest python -m pytest -q tests` (87 tests: 18 for the Rail, 69 for the fair-value module).
+- `rail/mcp.py` is the MCP endpoint (`POST /mcp`) over the same handler.
+- Tests: `uv run --with pytest python -m pytest -q tests` (100 tests: 31 for the Rail and its MCP endpoint, 69 for the
+  fair-value module), plus the program and Flight suites above.
 
 Run it locally:
 
@@ -107,8 +166,10 @@ python3 -m rail.server --snapshot data/rail.json --port 8084   # http://127.0.0.
 
 ## Next 48 hours
 
-- A fee-splitter program on devnet, so Jupiter fills carry a builder fee.
-- Phoenix Flight registration under the Rail's builder authority, so live builder codes can be measured on devnet.
+- Deploy the fee splitter to devnet (built and tested; the devnet faucet rate-limited the deploy, see
+  [docs/RAIL_ONCHAIN.md](docs/RAIL_ONCHAIN.md)) and wire `PayFees` into the Jupiter leg's unsigned transaction.
+- Register the Rail's own Flight builder authority on mainnet (fresh wallet, as Phoenix recommends) once a first
+  integrator commits.
 - GMTrade (GMX Solana) and Drift adapters.
 - A TypeScript SDK: `rail.route(intent)` returns an unsigned transaction for the user's wallet to sign. The Rail never
   holds keys.

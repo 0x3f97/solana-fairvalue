@@ -1,0 +1,17 @@
+{
+  "name": "perps-rail-flight-sim",
+  "private": true,
+  "type": "module",
+  "description": "Perps Rail x Phoenix Flight: builder-code order end to end against the real mainnet Phoenix + Flight programs inside LiteSVM (no validator, no keys, no funds).",
+  "scripts": {
+    "fetch-programs": "sh fetch_programs.sh",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@ellipsis-labs/rise": "^0.14.1",
+    "litesvm": "^1.6.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.7"
+  }
+}

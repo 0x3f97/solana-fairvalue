@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-12-09T10:29:00.076Z",
+  "programs": {
+    "phoenix_eternal.so": "de072ffb995179fc20629f9eed1537ae43e02521edc0cba3d4c724d2409f4698",
+    "phoenix_ember_program.so": "cbf33bb02b0f6b30dcc8083e80ee7e3e9565647236b084074fc754aa6753ded0",
+    "phoenix_hawkeye.so": "20ce7b3580d8ead7000778c7f1622c9d1e4df0525e68b39bb34ff6822795dd84",
+    "phoenix_flight.so": "4346e812ddcd996c2d924a462099f73e27a61e0416ee181343b4621c47f27b08"
+  },
+  "builder_authority_fixture": "DXyfEYcVz5tKSuZQYS9udfPMxKLkVgjVdxorrrKnv4RG",
+  "wrapped_program": "F1ightu9cujFYo34k9CabifLrJT8qzfDVM2Q7BqhJn2W",
+  "order": {
+    "market": "SOL",
+    "side": "long",
+    "size_sol": 10,
+    "limit_usd": 160
+  },
+  "fill": {
+    "routed_position_base_lots": "1000",
+    "position_value_quote_lots": "1500000000",
+    "routed_tx_events": 2,
+    "direct_tx_events": 1
+  },
+  "builder_fee": {
+    "quote_lots": "750822",
+    "effective_bps": 5.005,
+    "configured_bps": 5,
+    "routed_trader_extra_paid_quote_lots": "750822",
+    "payment": "direct (market order: fee moves to the builder trader account in the fill transaction)"
+  },
+  "override": {
+    "fee_2bps_quote_lots": "149848",
+    "over_cap_101bps": "rejected on chain"
+  },
+  "flight_cap_bps_rail_policy": 10
+}
